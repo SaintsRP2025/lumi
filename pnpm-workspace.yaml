@@ -1,0 +1,7 @@
+packages:
+  - 'packages/*'
+  - 'apps/*'
+
+prefer-workspace-packages: true
+shared-workspace-lockfile: true
+save-exact: true

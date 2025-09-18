@@ -1,0 +1,55 @@
+{
+  "name": "lumi-bot",
+  "version": "1.0.0",
+  "description": "Modern Discord bot with ticket system, moderation, and premium features",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=20.0.0",
+    "pnpm": ">=8.0.0"
+  },
+  "packageManager": "pnpm@9.0.0",
+  "scripts": {
+    "dev": "concurrently \"pnpm --filter @lumi/bot dev\" \"pnpm --filter @lumi/web dev\" \"pnpm --filter @lumi/worker dev\"",
+    "build": "pnpm -r build",
+    "start": "concurrently \"pnpm --filter @lumi/bot start\" \"pnpm --filter @lumi/web start\" \"pnpm --filter @lumi/worker start\"",
+    "test": "pnpm -r test",
+    "test:ci": "pnpm -r test:ci",
+    "lint": "pnpm -r lint",
+    "lint:fix": "pnpm -r lint:fix",
+    "format": "pnpm -r format",
+    "type-check": "pnpm -r type-check",
+    "prisma:generate": "pnpm --filter @lumi/config prisma:generate",
+    "prisma:migrate": "pnpm --filter @lumi/config prisma:migrate",
+    "prisma:seed": "pnpm --filter @lumi/config prisma:seed",
+    "prisma:studio": "pnpm --filter @lumi/config prisma:studio",
+    "clean": "pnpm -r clean"
+  },
+  "workspaces": [
+    "packages/*",
+    "apps/*"
+  ],
+  "devDependencies": {
+    "@types/node": "^20.10.6",
+    "@typescript-eslint/eslint-plugin": "^6.18.1",
+    "@typescript-eslint/parser": "^6.18.1",
+    "concurrently": "^8.2.2",
+    "eslint": "^8.56.0",
+    "eslint-config-prettier": "^9.1.0",
+    "eslint-plugin-import": "^2.29.1",
+    "husky": "^8.0.3",
+    "lint-staged": "^15.2.0",
+    "prettier": "^3.2.4",
+    "typescript": "^5.3.3"
+  },
+  "keywords": [
+    "discord",
+    "bot",
+    "typescript",
+    "tickets",
+    "moderation",
+    "premium"
+  ],
+  "author": "Your Name",
+  "license": "MIT"
+}

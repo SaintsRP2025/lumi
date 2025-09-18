@@ -1,0 +1,96 @@
+<%- layout('layouts/main') %>
+
+<div class="container">
+    <div class="row justify-content-center">
+        <div class="col-md-6 col-lg-5">
+            <div class="card border-0 shadow-lg my-5">
+                <div class="card-body p-5">
+                    <div class="text-center mb-4">
+                        <i class="bi bi-robot text-primary" style="font-size: 4rem;"></i>
+                        <h2 class="h4 text-gray-900 mt-3 mb-0">Welcome to Lumi Bot</h2>
+                        <p class="text-muted">Sign in with your Discord account to continue</p>
+                    </div>
+
+                    <% if (typeof error !== 'undefined' && error) { %>
+                    <div class="alert alert-danger" role="alert">
+                        <i class="bi bi-exclamation-triangle me-2"></i>
+                        <% if (error === 'oauth_failed') { %>
+                            Login failed. Please try again.
+                        <% } else { %>
+                            <%= error %>
+                        <% } %>
+                    </div>
+                    <% } %>
+
+                    <div class="d-grid">
+                        <a href="/auth/discord" class="btn btn-primary btn-lg">
+                            <i class="bi bi-discord me-2"></i>
+                            Continue with Discord
+                        </a>
+                    </div>
+
+                    <hr class="my-4">
+
+                    <div class="text-center">
+                        <div class="small text-muted">
+                            By signing in, you agree to our 
+                            <a href="/terms" class="text-decoration-none">Terms of Service</a> 
+                            and 
+                            <a href="/privacy" class="text-decoration-none">Privacy Policy</a>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Features -->
+            <div class="row text-center mb-5">
+                <div class="col-4">
+                    <div class="p-3">
+                        <i class="bi bi-ticket-perforated text-primary fs-1"></i>
+                        <h6 class="mt-2 mb-0">Tickets</h6>
+                        <small class="text-muted">Advanced support system</small>
+                    </div>
+                </div>
+                <div class="col-4">
+                    <div class="p-3">
+                        <i class="bi bi-shield-check text-success fs-1"></i>
+                        <h6 class="mt-2 mb-0">Moderation</h6>
+                        <small class="text-muted">Smart auto-moderation</small>
+                    </div>
+                </div>
+                <div class="col-4">
+                    <div class="p-3">
+                        <i class="bi bi-gear text-info fs-1"></i>
+                        <h6 class="mt-2 mb-0">Dashboard</h6>
+                        <small class="text-muted">Easy web management</small>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<style>
+.card {
+    border-radius: 15px;
+}
+
+.btn-lg {
+    padding: 0.75rem 1.5rem;
+    font-size: 1.1rem;
+}
+
+.fs-1 {
+    font-size: 2.5rem !important;
+}
+
+body {
+    background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+    min-height: 100vh;
+}
+
+.card {
+    backdrop-filter: blur(10px);
+    background: rgba(255, 255, 255, 0.95);
+}
+</style>

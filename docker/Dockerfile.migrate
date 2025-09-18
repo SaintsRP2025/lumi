@@ -1,0 +1,23 @@
+# Migration Dockerfile
+FROM node:20-alpine
+
+# Install pnpm
+RUN npm install -g pnpm
+
+# Set working directory
+WORKDIR /app
+
+# Copy pnpm workspace files
+COPY pnpm-workspace.yaml package.json pnpm-lock.yaml ./
+
+# Copy config package files
+COPY packages/config ./packages/config
+
+# Install dependencies for config package
+RUN cd packages/config && pnpm install --frozen-lockfile
+
+# Generate Prisma client
+RUN cd packages/config && pnpm prisma:generate
+
+# Run migrations and exit
+CMD ["sh", "-c", "cd packages/config && pnpm prisma:deploy && pnpm prisma:seed"]
