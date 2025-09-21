@@ -1,0 +1,500 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
+}
+
+// Guild configuration and settings
+model Guild {
+  id                    String   @id // Discord guild ID
+  name                  String
+  iconUrl               String?
+  ownerId               String
+  premium               Boolean  @default(false)
+  premiumTier           PremiumTier @default(FREE)
+  premiumExpiresAt      DateTime?
+  
+  // Timestamps
+  createdAt             DateTime @default(now())
+  updatedAt             DateTime @updatedAt
+  
+  // Relations
+  settings              GuildSettings?
+  tickets               Ticket[]
+  cases                 ModerationCase[]
+  members               Member[]
+  entitlements          Entitlement[]
+  auditLogs             AuditLog[]
+  
+  @@map("guilds")
+}
+
+// Comprehensive guild settings
+model GuildSettings {
+  id                    String   @id @default(uuid())
+  guildId               String   @unique
+  
+  // Bot Configuration
+  prefix                String   @default("!")
+  
+  // Ticket System
+  ticketCategories      Json     @default("[]") // TicketCategory[]
+  ticketPanels          Json     @default("[]") // TicketPanel[]
+  ticketLogChannelId    String?
+  ticketParentCategoryId String?
+  autoCloseOnLeave      Boolean  @default(false)
+  useClaimButton        Boolean  @default(true)
+  useCloseButton        Boolean  @default(true)
+  enableFeedback        Boolean  @default(true)
+  feedbackMessage       String?
+  
+  // Work Hours
+  useWorkHours          Boolean  @default(false)
+  workHours             Json     @default("{\"monday\":{\"start\":\"09:00\",\"end\":\"17:00\"},\"tuesday\":{\"start\":\"09:00\",\"end\":\"17:00\"},\"wednesday\":{\"start\":\"09:00\",\"end\":\"17:00\"},\"thursday\":{\"start\":\"09:00\",\"end\":\"17:00\"},\"friday\":{\"start\":\"09:00\",\"end\":\"17:00\"},\"saturday\":{\"start\":\"00:00\",\"end\":\"00:00\"},\"sunday\":{\"start\":\"00:00\",\"end\":\"00:00\"}}") // WorkHours
+  timezone              String   @default("UTC")
+  outOfHoursMessage     String?
+  
+  // Moderation
+  enableModeration      Boolean  @default(true)
+  moderationLogChannelId String?
+  automodSettings       Json     @default("{\"enabled\":false,\"antiSpam\":false,\"antiLinks\":false,\"antiInvites\":false,\"maxCaps\":0,\"maxEmojis\":0}")
+  
+  // Roles
+  adminRoleIds          String[] @default([])
+  moderatorRoleIds      String[] @default([])
+  supportRoleIds        String[] @default([])
+  
+  // Leveling System
+  enableLeveling        Boolean  @default(true)
+  levelingChannelId     String?
+  xpRate                Float    @default(1.0)
+  levelRoles            Json     @default("[]") // LevelRole[]
+  levelUpMessages       Json     @default("[]") // LevelUpMessage[]
+  milestoneOnly         Boolean  @default(false)
+  
+  // Welcome/Leave
+  enableWelcome         Boolean  @default(false)
+  welcomeChannelId      String?
+  welcomeMessage        String?
+  enableLeave           Boolean  @default(false)
+  leaveChannelId        String?
+  leaveMessage          String?
+  enableJoinDM          Boolean  @default(false)
+  joinDMMessage         String?
+  
+  // Auto Role
+  enableAutoRole        Boolean  @default(false)
+  autoRoleIds           String[] @default([])
+  
+  // Other Features
+  enableAFK             Boolean  @default(false)
+  enableSticky          Boolean  @default(false)
+  enablePolls           Boolean  @default(false)
+  enableGiveaways       Boolean  @default(false)
+  enablePurge           Boolean  @default(false)
+  enableInviteTracking  Boolean  @default(false)
+  
+  // Appearance
+  embedColor            String   @default("#5865F2")
+  errorColor            String   @default("#ED4245")
+  successColor          String   @default("#57F287")
+  warningColor          String   @default("#FEE75C")
+  footerText            String?
+  footerIconUrl         String?
+  
+  // Timestamps
+  createdAt             DateTime @default(now())
+  updatedAt             DateTime @updatedAt
+  
+  // Relations
+  guild                 Guild    @relation(fields: [guildId], references: [id], onDelete: Cascade)
+  
+  @@map("guild_settings")
+}
+
+// Guild members with local data
+model Member {
+  id                    String   @id @default(uuid())
+  userId                String   // Discord user ID
+  guildId               String
+  username              String
+  discriminator         String?
+  avatarUrl             String?
+  
+  // XP and Leveling
+  xp                    Int      @default(0)
+  level                 Int      @default(0)
+  totalMessages         Int      @default(0)
+  lastXpAt              DateTime?
+  
+  // AFK Status
+  afkStatus             Boolean  @default(false)
+  afkMessage            String?
+  afkSince              DateTime?
+  
+  // Moderation
+  warns                 Int      @default(0)
+  mutes                 Int      @default(0)
+  kicks                 Int      @default(0)
+  bans                  Int      @default(0)
+  
+  // Invite Tracking
+  invitedBy             String?
+  inviteCode            String?
+  invitesCreated        Int      @default(0)
+  invitesLeft           Int      @default(0)
+  
+  // Timestamps
+  joinedAt              DateTime?
+  createdAt             DateTime @default(now())
+  updatedAt             DateTime @updatedAt
+  
+  // Relations
+  guild                 Guild    @relation(fields: [guildId], references: [id], onDelete: Cascade)
+  tickets               Ticket[]
+  cases                 ModerationCase[]
+  auditLogs             AuditLog[]
+  
+  @@unique([userId, guildId])
+  @@map("members")
+}
+
+// Ticket system
+model Ticket {
+  id                    String   @id @default(uuid())
+  ticketId              String   @unique // Human-readable ID like "support-1234"
+  guildId               String
+  channelId             String   @unique
+  userId                String   // Creator
+  
+  // Ticket Details
+  category              String
+  subject               String?
+  description           String?
+  priority              TicketPriority @default(NORMAL)
+  status                TicketStatus @default(OPEN)
+  
+  // Assignment
+  claimedBy             String?
+  claimedAt             DateTime?
+  assignedTo            String[] @default([])
+  
+  // Metadata
+  messageCount          Int      @default(0)
+  lastMessageAt         DateTime?
+  
+  // Closure
+  closedBy              String?
+  closedAt              DateTime?
+  closeReason           String?
+  
+  // Feedback
+  feedbackProvided      Boolean  @default(false)
+  feedbackRating        Int?     // 1-5
+  feedbackMessage       String?
+  
+  // Timestamps
+  createdAt             DateTime @default(now())
+  updatedAt             DateTime @updatedAt
+  
+  // Relations
+  guild                 Guild    @relation(fields: [guildId], references: [id], onDelete: Cascade)
+  creator               Member   @relation(fields: [userId, guildId], references: [userId, guildId], onDelete: Cascade)
+  messages              TicketMessage[]
+  
+  @@map("tickets")
+}
+
+// Ticket messages for transcripts
+model TicketMessage {
+  id                    String   @id @default(uuid())
+  ticketId              String
+  messageId             String   @unique // Discord message ID
+  userId                String
+  username              String
+  avatarUrl             String?
+  content               String
+  embeds                Json     @default("[]")
+  attachments           Json     @default("[]")
+  
+  // Message metadata
+  edited                Boolean  @default(false)
+  editedAt              DateTime?
+  deleted               Boolean  @default(false)
+  deletedAt             DateTime?
+  
+  // Timestamps
+  createdAt             DateTime @default(now())
+  
+  // Relations
+  ticket                Ticket   @relation(fields: [ticketId], references: [id], onDelete: Cascade)
+  
+  @@map("ticket_messages")
+}
+
+// Moderation cases
+model ModerationCase {
+  id                    String   @id @default(uuid())
+  caseId                Int      // Auto-incrementing case number per guild
+  guildId               String
+  userId                String   // Target user
+  moderatorId           String   // Moderator who performed action
+  
+  // Case Details
+  type                  ModerationType
+  reason                String?
+  duration              Int?     // Duration in seconds for temporary actions
+  expiresAt             DateTime?
+  
+  // Evidence
+  evidenceMessageId     String?
+  evidenceChannelId     String?
+  evidenceAttachments   String[] @default([])
+  
+  // Status
+  active                Boolean  @default(true)
+  appealed              Boolean  @default(false)
+  appealReason          String?
+  appealedAt            DateTime?
+  appealedBy            String?
+  
+  // Timestamps
+  createdAt             DateTime @default(now())
+  updatedAt             DateTime @updatedAt
+  
+  // Relations
+  guild                 Guild    @relation(fields: [guildId], references: [id], onDelete: Cascade)
+  target                Member   @relation(fields: [userId, guildId], references: [userId, guildId], onDelete: Cascade)
+  
+  @@unique([guildId, caseId])
+  @@map("moderation_cases")
+}
+
+// Premium entitlements
+model Entitlement {
+  id                    String   @id @default(uuid())
+  guildId               String
+  planId                String
+  
+  // Subscription Details
+  status                EntitlementStatus @default(ACTIVE)
+  currentPeriodStart    DateTime
+  currentPeriodEnd      DateTime
+  
+  // Payment (stub for future Stripe integration)
+  paymentProvider       String?  // "stripe", "manual", etc.
+  externalId            String?  // Stripe subscription ID
+  
+  // Timestamps
+  createdAt             DateTime @default(now())
+  updatedAt             DateTime @updatedAt
+  
+  // Relations
+  guild                 Guild    @relation(fields: [guildId], references: [id], onDelete: Cascade)
+  plan                  Plan     @relation(fields: [planId], references: [id])
+  
+  @@map("entitlements")
+}
+
+// Premium plans
+model Plan {
+  id                    String   @id @default(uuid())
+  name                  String   @unique
+  tier                  PremiumTier @unique
+  description           String?
+  
+  // Pricing (cents)
+  monthlyPrice          Int?
+  yearlyPrice           Int?
+  
+  // Limits and Features
+  maxTickets            Int?     // null = unlimited
+  maxTicketCategories   Int?
+  maxModerationLogs     Int?
+  maxCustomCommands     Int?
+  
+  // Feature Flags
+  features              Json     @default("[]") // string[]
+  
+  // Metadata
+  active                Boolean  @default(true)
+  sortOrder             Int      @default(0)
+  
+  // Timestamps
+  createdAt             DateTime @default(now())
+  updatedAt             DateTime @updatedAt
+  
+  // Relations
+  entitlements          Entitlement[]
+  
+  @@map("plans")
+}
+
+// Background jobs
+model Job {
+  id                    String   @id @default(uuid())
+  queue                 String
+  name                  String
+  data                  Json
+  
+  // Job Status
+  status                JobStatus @default(PENDING)
+  priority              Int      @default(0)
+  attempts              Int      @default(0)
+  maxAttempts           Int      @default(3)
+  
+  // Scheduling
+  delay                 Int?     // Delay in seconds
+  scheduledFor          DateTime?
+  
+  // Results
+  result                Json?
+  error                 String?
+  
+  // Timestamps
+  createdAt             DateTime @default(now())
+  updatedAt             DateTime @updatedAt
+  startedAt             DateTime?
+  completedAt           DateTime?
+  
+  @@map("jobs")
+}
+
+// Audit logs for guild actions
+model AuditLog {
+  id                    String   @id @default(uuid())
+  guildId               String
+  userId                String?  // User who performed the action
+  
+  // Action Details
+  action                String   // e.g., "ticket.created", "member.banned"
+  target                String?  // Target user/channel/role ID
+  targetType            String?  // "user", "channel", "role", etc.
+  
+  // Data
+  oldData               Json?
+  newData               Json?
+  metadata              Json     @default("{}")
+  
+  // Context
+  reason                String?
+  ipAddress             String?
+  userAgent             String?
+  
+  // Timestamps
+  createdAt             DateTime @default(now())
+  
+  // Relations
+  guild                 Guild    @relation(fields: [guildId], references: [id], onDelete: Cascade)
+  user                  Member?  @relation(fields: [userId, guildId], references: [userId, guildId], onDelete: SetNull)
+  
+  @@map("audit_logs")
+}
+
+// User sessions for web dashboard
+model Session {
+  id                    String   @id @default(uuid())
+  userId                String   // Discord user ID
+  token                 String   @unique
+  
+  // Session Data
+  userData              Json     // Cached Discord user data
+  guilds                Json     @default("[]") // Cached guild permissions
+  
+  // Security
+  ipAddress             String?
+  userAgent             String?
+  
+  // Timestamps
+  createdAt             DateTime @default(now())
+  updatedAt             DateTime @updatedAt
+  expiresAt             DateTime
+  lastAccessedAt        DateTime @default(now())
+  
+  @@map("sessions")
+}
+
+// API keys for internal communication
+model ApiKey {
+  id                    String   @id @default(uuid())
+  name                  String
+  key                   String   @unique
+  
+  // Permissions
+  scopes                String[] @default([])
+  
+  // Security
+  lastUsedAt            DateTime?
+  lastUsedIp            String?
+  
+  // Status
+  active                Boolean  @default(true)
+  
+  // Timestamps
+  createdAt             DateTime @default(now())
+  updatedAt             DateTime @updatedAt
+  expiresAt             DateTime?
+  
+  @@map("api_keys")
+}
+
+// Enums
+enum PremiumTier {
+  FREE
+  PRO
+  ENTERPRISE
+}
+
+enum TicketStatus {
+  OPEN
+  CLAIMED
+  PENDING_CLOSE
+  CLOSED
+  ARCHIVED
+}
+
+enum TicketPriority {
+  LOW
+  NORMAL
+  HIGH
+  URGENT
+}
+
+enum ModerationType {
+  WARN
+  MUTE
+  TEMP_MUTE
+  UNMUTE
+  KICK
+  BAN
+  TEMP_BAN
+  UNBAN
+  SOFTBAN
+  NOTE
+}
+
+enum EntitlementStatus {
+  ACTIVE
+  CANCELED
+  EXPIRED
+  PAST_DUE
+  UNPAID
+}
+
+enum JobStatus {
+  PENDING
+  PROCESSING
+  COMPLETED
+  FAILED
+  RETRYING
+}
+
+// Indexes for performance
+// Add indexes for frequently queried fields

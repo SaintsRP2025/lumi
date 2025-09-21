@@ -1,0 +1,73 @@
+# Multi-stage build for the web application
+FROM node:20-alpine AS base
+
+# Install dependencies only when needed
+FROM base AS deps
+RUN apk add --no-cache libc6-compat
+WORKDIR /app
+
+# Install pnpm
+RUN corepack enable && corepack prepare pnpm@latest --activate
+
+# Copy package files
+COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
+COPY packages/config/package.json ./packages/config/package.json
+COPY packages/shared/package.json ./packages/shared/package.json
+COPY apps/web/package.json ./apps/web/package.json
+
+# Install dependencies
+RUN pnpm install --frozen-lockfile
+
+# Rebuild the source code only when needed
+FROM base AS builder
+WORKDIR /app
+
+# Install pnpm
+RUN corepack enable && corepack prepare pnpm@latest --activate
+
+# Copy dependencies
+COPY --from=deps /app/node_modules ./node_modules
+COPY --from=deps /app/packages/config/node_modules ./packages/config/node_modules
+COPY --from=deps /app/packages/shared/node_modules ./packages/shared/node_modules
+COPY --from=deps /app/apps/web/node_modules ./apps/web/node_modules
+
+# Copy source code
+COPY . .
+
+# Generate Prisma client
+RUN pnpm prisma:generate
+
+# Build the application
+RUN pnpm build
+
+# Production image, copy all the files and run the web server
+FROM base AS runner
+WORKDIR /app
+
+# Create non-root user
+RUN addgroup --system --gid 1001 nodejs
+RUN adduser --system --uid 1001 webuser
+
+# Copy built application
+COPY --from=builder --chown=webuser:nodejs /app/apps/web/dist ./apps/web/dist
+COPY --from=builder --chown=webuser:nodejs /app/apps/web/views ./apps/web/views
+COPY --from=builder --chown=webuser:nodejs /app/apps/web/public ./apps/web/public
+COPY --from=builder --chown=webuser:nodejs /app/packages/config/dist ./packages/config/dist
+COPY --from=builder --chown=webuser:nodejs /app/packages/shared/dist ./packages/shared/dist
+COPY --from=builder --chown=webuser:nodejs /app/packages/shared/prisma ./packages/shared/prisma
+COPY --from=builder --chown=webuser:nodejs /app/node_modules ./node_modules
+COPY --from=builder --chown=webuser:nodejs /app/package.json ./
+
+# Create necessary directories
+RUN mkdir -p uploads transcripts
+RUN chown -R webuser:nodejs uploads transcripts
+
+USER webuser
+
+EXPOSE 3000
+
+# Health check
+HEALTHCHECK --interval=30s --timeout=10s --start-period=60s --retries=3 \
+    CMD wget --no-verbose --tries=1 --spider http://localhost:3000/health || exit 1
+
+CMD ["node", "apps/web/dist/index.js"]
