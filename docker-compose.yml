@@ -4,97 +4,88 @@ services:
   # PostgreSQL Database
   postgres:
     image: postgres:15-alpine
-    container_name: lumi-postgres
+    restart: unless-stopped
     environment:
       POSTGRES_DB: lumi_bot
-      POSTGRES_USER: lumi
-      POSTGRES_PASSWORD: ${DB_PASSWORD:-lumi_password}
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
     volumes:
       - postgres_data:/var/lib/postgresql/data
     ports:
       - "5432:5432"
-    networks:
-      - lumi-network
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U lumi -d lumi_bot"]
-      interval: 30s
-      timeout: 10s
-      retries: 3
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
 
-  # Redis Cache
+  # Redis Cache & Session Store
   redis:
     image: redis:7-alpine
-    container_name: lumi-redis
-    ports:
-      - "6379:6379"
+    restart: unless-stopped
+    command: redis-server --appendonly yes
     volumes:
       - redis_data:/data
-    networks:
-      - lumi-network
+    ports:
+      - "6380:6379"
     healthcheck:
       test: ["CMD", "redis-cli", "ping"]
-      interval: 30s
-      timeout: 10s
-      retries: 3
+      interval: 10s
+      timeout: 5s
+      retries: 5
 
   # Discord Bot
   bot:
     build:
       context: .
-      dockerfile: docker/Dockerfile.bot
-    container_name: lumi-bot
-    environment:
-      - NODE_ENV=production
-      - DATABASE_URL=postgresql://lumi:${DB_PASSWORD:-lumi_password}@postgres:5432/lumi_bot
-      - REDIS_URL=redis://redis:6379
-      - DISCORD_TOKEN=${DISCORD_TOKEN}
-      - DISCORD_CLIENT_ID=${DISCORD_CLIENT_ID}
-      - DISCORD_CLIENT_SECRET=${DISCORD_CLIENT_SECRET}
-      - DISCORD_REDIRECT_URI=${DISCORD_REDIRECT_URI}
-      - SESSION_SECRET=${SESSION_SECRET}
-      - LOG_LEVEL=${LOG_LEVEL:-info}
+      dockerfile: Dockerfile.bot
+    restart: unless-stopped
     depends_on:
       postgres:
         condition: service_healthy
       redis:
         condition: service_healthy
-    networks:
-      - lumi-network
-    restart: unless-stopped
+    environment:
+      - DATABASE_URL=postgresql://postgres:postgres@postgres:5432/lumi_bot
+      - DIRECT_URL=postgresql://postgres:postgres@postgres:5432/lumi_bot
+      - REDIS_URL=redis://redis:6379
+      - NODE_ENV=production
+    env_file:
+      - .env
     volumes:
-      - ./uploads:/app/uploads
+      - uploads:/app/uploads
+      - transcripts:/app/transcripts
+    healthcheck:
+      test: ["CMD", "node", "-e", "process.exit(0)"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
 
   # Web Dashboard
   web:
     build:
       context: .
-      dockerfile: docker/Dockerfile.web
-    container_name: lumi-web
-    environment:
-      - NODE_ENV=production
-      - DATABASE_URL=postgresql://lumi:${DB_PASSWORD:-lumi_password}@postgres:5432/lumi_bot
-      - REDIS_URL=redis://redis:6379
-      - WEB_PORT=3000
-      - DISCORD_CLIENT_ID=${DISCORD_CLIENT_ID}
-      - DISCORD_CLIENT_SECRET=${DISCORD_CLIENT_SECRET}
-      - DISCORD_REDIRECT_URI=${DISCORD_REDIRECT_URI}
-      - SESSION_SECRET=${SESSION_SECRET}
-      - CORS_ORIGIN=${CORS_ORIGIN:-http://localhost:3000}
-      - LOG_LEVEL=${LOG_LEVEL:-info}
-    ports:
-      - "3000:3000"
+      dockerfile: Dockerfile.web
+    restart: unless-stopped
     depends_on:
       postgres:
         condition: service_healthy
       redis:
         condition: service_healthy
-    networks:
-      - lumi-network
-    restart: unless-stopped
+    environment:
+      - DATABASE_URL=postgresql://postgres:postgres@postgres:5432/lumi_bot
+      - DIRECT_URL=postgresql://postgres:postgres@postgres:5432/lumi_bot
+      - REDIS_URL=redis://redis:6379
+      - NODE_ENV=production
+    env_file:
+      - .env
+    ports:
+      - "3229:3000"
     volumes:
-      - ./uploads:/app/uploads
+      - uploads:/app/uploads
+      - transcripts:/app/transcripts
     healthcheck:
-      test: ["CMD", "curl", "-f", "http://localhost:3000/health"]
+      test: ["CMD", "wget", "--no-verbose", "--tries=1", "--spider", "http://localhost:3000/health"]
       interval: 30s
       timeout: 10s
       retries: 3
@@ -103,47 +94,37 @@ services:
   worker:
     build:
       context: .
-      dockerfile: docker/Dockerfile.worker
-    container_name: lumi-worker
-    environment:
-      - NODE_ENV=production
-      - DATABASE_URL=postgresql://lumi:${DB_PASSWORD:-lumi_password}@postgres:5432/lumi_bot
-      - REDIS_URL=redis://redis:6379
-      - WORKER_CONCURRENCY=${WORKER_CONCURRENCY:-5}
-      - LOG_LEVEL=${LOG_LEVEL:-info}
+      dockerfile: Dockerfile.worker
+    restart: unless-stopped
     depends_on:
       postgres:
         condition: service_healthy
       redis:
         condition: service_healthy
-    networks:
-      - lumi-network
-    restart: unless-stopped
-    volumes:
-      - ./uploads:/app/uploads
-
-  # Database Migrations (run once)
-  migrate:
-    build:
-      context: .
-      dockerfile: docker/Dockerfile.migrate
-    container_name: lumi-migrate
     environment:
-      - DATABASE_URL=postgresql://lumi:${DB_PASSWORD:-lumi_password}@postgres:5432/lumi_bot
-    depends_on:
-      postgres:
-        condition: service_healthy
-    networks:
-      - lumi-network
-    profiles:
-      - migrate
-
-networks:
-  lumi-network:
-    driver: bridge
+      - DATABASE_URL=postgresql://postgres:postgres@postgres:5432/lumi_bot
+      - DIRECT_URL=postgresql://postgres:postgres@postgres:5432/lumi_bot
+      - REDIS_URL=redis://redis:6379
+      - NODE_ENV=production
+    env_file:
+      - .env
+    volumes:
+      - uploads:/app/uploads
+      - transcripts:/app/transcripts
+      - fonts:/app/fonts
+    healthcheck:
+      test: ["CMD", "node", "-e", "process.exit(0)"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
 
 volumes:
   postgres_data:
-    driver: local
   redis_data:
-    driver: local
+  uploads:
+  transcripts:
+  fonts:
+
+networks:
+  default:
+    name: lumi-network

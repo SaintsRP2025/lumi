@@ -1,228 +1,250 @@
-# Lumi Bot
+# Lumi Discord Bot
 
-A modern Discord bot with advanced ticket system, moderation tools, and premium features. Built with TypeScript, Discord.js v14, and modern best practices.
+A modern, feature-rich Discord bot built with TypeScript, featuring a comprehensive ticket system, moderation tools, leveling system, and premium tiers.
 
 ## ✨ Features
 
-- **🎫 Advanced Ticket System**
-  - Multiple categories with custom settings
-  - Automatic transcripts and archiving
-  - Priority levels and SLA tracking
-  - Staff assignment and claiming
-  - Feedback collection and analytics
+### 🎫 Advanced Ticket System
+- Multi-category ticket creation with custom workflows
+- Automatic channel creation with proper permissions
+- Claim/unclaim tickets for staff management
+- Transcript generation (HTML/PDF) via background jobs
+- Feedback collection and rating system
+- Work hours support with out-of-hours messaging
+- Auto-close on member leave
 
-- **🛡️ Smart Moderation**
-  - Automated moderation with configurable rules
-  - Warning system with escalation
-  - Temporary and permanent punishments
-  - Comprehensive audit logging
-  - Appeal system
+### 🛡️ Comprehensive Moderation
+- Warn, mute, kick, ban commands with temporary variants
+- Case management with evidence tracking
+- Automod (anti-spam, anti-links, anti-invites, caps/emoji limits)
+- Purge messages with filters
+- Audit logging with web dashboard integration
 
-- **💎 Premium Plans**
-  - Tiered subscription system
-  - Enhanced limits and features
-  - Custom branding options
-  - Priority support
+### ⭐ Premium System
+- Three tiers: Free, Pro, Enterprise
+- Feature gates and rate limit bumps per tier
+- Subscription management via web dashboard
+- Stripe integration ready (stubbed)
 
-- **🌐 Web Dashboard**
-  - Discord OAuth2 authentication
-  - Real-time statistics and analytics
-  - Easy configuration management
-  - Mobile-responsive design
+### 📈 Leveling & XP System
+- Message-based XP gain with cooldowns
+- Level roles and milestone rewards
+- Custom level-up messages
+- Rank cards with Canvas generation
+- Leaderboards
 
-- **🔧 Developer Features**
-  - TypeScript with strict mode
-  - Comprehensive test suite
-  - Docker support
-  - CI/CD ready
-  - Monitoring and logging
+### 🔧 Utility Features
+- AFK status management
+- Sticky messages
+- Polls and giveaways
+- Invite tracking
+- Custom embeds and reaction roles
+
+### 🌐 Web Dashboard
+- Discord OAuth2 authentication
+- Guild settings management
+- Ticket system configuration
+- Moderation logs and analytics
+- Premium subscription management
+- Real-time bot status and metrics
+
+## 🏗️ Architecture
+
+This project uses a modern monorepo structure with:
+
+- **packages/config**: Environment configuration with Zod validation
+- **packages/shared**: Shared types, utilities, Prisma schema
+- **apps/bot**: Discord bot with domain-driven architecture
+- **apps/web**: Express web dashboard with EJS templates
+- **apps/worker**: BullMQ background job processors
 
 ## 🚀 Quick Start
 
 ### Prerequisites
 
-- Node.js 20 LTS or higher
-- PostgreSQL 14+
-- Redis 6+
+- Node.js 20 LTS
+- PostgreSQL 15+
+- Redis 7+
 - pnpm 8+
 
-### Installation
+### Development Setup
 
-1. **Clone the repository**
+1. **Clone and install dependencies:**
    ```bash
-   git clone <repository-url>
-   cd lumi-bot
-   ```
-
-2. **Install dependencies**
-   ```bash
+   git clone <repository>
+   cd Lumi
    pnpm install
    ```
 
-3. **Setup environment**
+2. **Set up environment:**
    ```bash
    cp example.env .env
    # Edit .env with your configuration
    ```
 
-4. **Setup database**
+3. **Set up database:**
    ```bash
    pnpm prisma:migrate
    pnpm prisma:seed
    ```
 
-5. **Start development**
+4. **Start development servers:**
    ```bash
+   # Start infrastructure
+   docker-compose -f docker-compose.dev.yml up -d
+
+   # Start all applications
    pnpm dev
    ```
 
-### Configuration
+### Production Deployment
 
-#### Discord Application Setup
-
-1. Go to the [Discord Developer Portal](https://discord.com/developers/applications)
-2. Create a new application
-3. Go to the "Bot" section and create a bot
-4. Copy the bot token to your `.env` file
-5. Go to "OAuth2" > "General" and add redirect URI: `http://localhost:3000/auth/discord/callback`
-6. Copy Client ID and Client Secret to your `.env` file
-
-#### Database Setup
-
-1. Create a PostgreSQL database
-2. Update the `DATABASE_URL` in your `.env` file
-3. Run migrations: `pnpm prisma:migrate`
-4. Seed initial data: `pnpm prisma:seed`
-
-#### Redis Setup
-
-1. Install and start Redis
-2. Update the `REDIS_URL` in your `.env` file (default: `redis://localhost:6379`)
-
-## 📁 Project Structure
-
-```
-Lumi/
-├── packages/
-│   ├── config/          # Environment and database configuration
-│   └── shared/          # Shared types, utilities, and validators
-├── apps/
-│   ├── bot/            # Discord bot application
-│   ├── web/            # Web dashboard
-│   └── worker/         # Background job processor
-├── docs/               # Documentation
-├── docker/            # Docker configuration
-└── scripts/           # Utility scripts
-```
-
-## 🛠️ Development
-
-### Available Scripts
-
-```bash
-# Development
-pnpm dev                # Start all services in development mode
-pnpm build             # Build all packages
-pnpm start             # Start all services in production mode
-
-# Database
-pnpm prisma:migrate    # Run database migrations
-pnpm prisma:seed       # Seed the database
-pnpm prisma:studio     # Open Prisma Studio
-
-# Testing
-pnpm test              # Run tests
-pnpm test:ci           # Run tests in CI mode
-pnpm lint              # Lint code
-pnpm format            # Format code
-
-# Discord Commands
-pnpm deploy-commands   # Deploy slash commands to Discord
-```
-
-### Development Workflow
-
-1. **Make changes** to the code
-2. **Test locally** with `pnpm dev`
-3. **Run tests** with `pnpm test`
-4. **Lint and format** with `pnpm lint` and `pnpm format`
-5. **Deploy commands** if needed with `pnpm deploy-commands`
-
-## 🐳 Docker Deployment
-
-### Quick Start with Docker Compose
-
-1. **Copy environment file**
+1. **Using Docker Compose (Recommended):**
    ```bash
+   # Copy and configure environment
    cp example.env .env
-   # Edit .env with your production values
-   ```
+   # Edit .env for production
 
-2. **Start services**
-   ```bash
+   # Start all services
    docker-compose up -d
    ```
 
-3. **Run migrations**
+2. **Manual Deployment:**
    ```bash
-   docker-compose exec bot pnpm prisma:migrate
-   docker-compose exec bot pnpm prisma:seed
+   # Build applications
+   pnpm build
+
+   # Run database migrations
+   pnpm prisma:deploy
+
+   # Start services
+   pnpm start
    ```
 
-### Manual Docker Build
+## 📋 Environment Variables
+
+See `example.env` for all available configuration options.
+
+### Required Variables
+
+- `DISCORD_TOKEN`: Bot token from Discord Developer Portal
+- `DISCORD_CLIENT_ID`: Application ID
+- `DISCORD_CLIENT_SECRET`: OAuth2 client secret
+- `DATABASE_URL`: PostgreSQL connection string
+- `REDIS_URL`: Redis connection string
+- `SESSION_SECRET`: Secure random string for session encryption
+- `API_SECRET`: Secret for internal API communication
+
+### Optional Variables
+
+- `TEST_GUILD_ID`: Guild ID for faster command registration in development
+- `STRIPE_SECRET_KEY`: For premium subscriptions
+- `LOG_LEVEL`: info, debug, warn, error
+- `WORKER_CONCURRENCY`: Background job concurrency
+
+## 🔧 Scripts
+
+| Command | Description |
+|---------|-------------|
+| `pnpm dev` | Start all apps in development mode |
+| `pnpm build` | Build all applications |
+| `pnpm start` | Start all applications in production |
+| `pnpm test` | Run tests |
+| `pnpm lint` | Lint all code |
+| `pnpm format` | Format code with Prettier |
+| `pnpm prisma:migrate` | Run database migrations |
+| `pnpm prisma:seed` | Seed database with default data |
+| `pnpm prisma:studio` | Open Prisma Studio |
+
+## 🐳 Docker
+
+### Development
+```bash
+# Start infrastructure only
+docker-compose -f docker-compose.dev.yml up -d
+
+# Includes PostgreSQL, Redis, pgAdmin, Redis Commander
+```
+
+### Production
+```bash
+# Start all services
+docker-compose up -d
+
+# Services: postgres, redis, bot, web, worker
+```
+
+## 📊 Monitoring
+
+### Health Checks
+- Bot: `GET /health` (internal)
+- Web: `GET /health`
+- Worker: Process-based health check
+
+### Metrics
+- Web: `GET /metrics` - Basic application metrics
+- Logs: Structured JSON logging with Pino
+- Queue monitoring via Redis
+
+## 🔒 Security
+
+- Helmet.js for security headers
+- CORS protection
+- Rate limiting
+- Input validation with Zod
+- Secure session management
+- Environment-based secrets
+- Least-privilege bot permissions
+
+## 🎯 Performance
+
+- Redis caching for frequently accessed data
+- Database query optimization with Prisma
+- Background job processing with BullMQ
+- Efficient Discord API usage with proper caching
+- Memory-optimized Docker images
+
+## 🧪 Testing
 
 ```bash
-# Build images
-docker build -f docker/Dockerfile.bot -t lumi-bot .
-docker build -f docker/Dockerfile.web -t lumi-web .
-docker build -f docker/Dockerfile.worker -t lumi-worker .
+# Run all tests
+pnpm test
 
-# Run containers
-docker run -d --name lumi-bot lumi-bot
-docker run -d --name lumi-web -p 3000:3000 lumi-web
-docker run -d --name lumi-worker lumi-worker
+# Run tests in watch mode
+pnpm test:watch
+
+# Generate coverage report
+pnpm test:coverage
 ```
 
 ## 📚 Documentation
 
-- [Deployment Guide](docs/DEPLOYMENT.md)
-- [Migration Guide](docs/MIGRATION.md)
-- [Operations Guide](docs/OPERATIONS.md)
-- [API Documentation](docs/API.md)
-- [Contributing Guidelines](docs/CONTRIBUTING.md)
+- [Deployment Guide](./DEPLOYMENT.md)
+- [Migration Guide](./MIGRATION.md)
+- [Operations Guide](./OPERATIONS.md)
 
 ## 🤝 Contributing
-
-We welcome contributions! Please see our [Contributing Guidelines](docs/CONTRIBUTING.md) for details.
-
-### Development Setup
 
 1. Fork the repository
 2. Create a feature branch
 3. Make your changes
 4. Add tests
-5. Ensure all tests pass
+5. Run linting and tests
 6. Submit a pull request
 
-## 📄 License
+## 📝 License
 
-This project is licensed under the MIT License - see the [LICENSE](LICENSE) file for details.
+MIT License - see [LICENSE](./LICENSE) for details.
 
 ## 🆘 Support
 
-- [Documentation](docs/)
-- [GitHub Issues](https://github.com/your-username/lumi-bot/issues)
-- [Discord Server](https://discord.gg/your-invite)
-- Email: support@yourdomain.com
+- Create an issue for bugs or feature requests
+- Join our Discord server for community support
+- Check documentation for common issues
 
 ## 🙏 Acknowledgments
 
-- [Discord.js](https://discord.js.org/) - Powerful Discord API library
-- [Prisma](https://www.prisma.io/) - Next-generation ORM
-- [BullMQ](https://docs.bullmq.io/) - Background job processing
-- [Express](https://expressjs.com/) - Web framework
-- [TypeScript](https://www.typescriptlang.org/) - Type safety
-
----
-
-Made with ❤️ for Discord communities
+- Built with Discord.js v14
+- Powered by PostgreSQL and Redis
+- Styled with modern web technologies
+- Inspired by the original SolarisBot

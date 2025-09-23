@@ -1,0 +1,89 @@
+# Multi-stage build for the worker application
+FROM node:20-alpine AS base
+
+# Install dependencies only when needed
+FROM base AS deps
+RUN apk add --no-cache libc6-compat
+WORKDIR /app
+
+# Install pnpm
+RUN corepack enable && corepack prepare pnpm@latest --activate
+
+# Copy package files
+COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
+COPY packages/config/package.json ./packages/config/package.json
+COPY packages/shared/package.json ./packages/shared/package.json
+COPY apps/worker/package.json ./apps/worker/package.json
+
+# Install dependencies
+RUN pnpm install --frozen-lockfile
+
+# Rebuild the source code only when needed
+FROM base AS builder
+WORKDIR /app
+
+# Install pnpm
+RUN corepack enable && corepack prepare pnpm@latest --activate
+
+# Copy dependencies
+COPY --from=deps /app/node_modules ./node_modules
+COPY --from=deps /app/packages/config/node_modules ./packages/config/node_modules
+COPY --from=deps /app/packages/shared/node_modules ./packages/shared/node_modules
+COPY --from=deps /app/apps/worker/node_modules ./apps/worker/node_modules
+
+# Copy source code
+COPY . .
+
+# Generate Prisma client
+RUN pnpm prisma:generate
+
+# Build the application
+RUN pnpm build
+
+# Production image, copy all the files and run the worker
+FROM base AS runner
+WORKDIR /app
+
+# Install system dependencies for canvas and puppeteer
+RUN apk add --no-cache \
+    cairo-dev \
+    jpeg-dev \
+    pango-dev \
+    giflib-dev \
+    librsvg-dev \
+    pixman-dev \
+    chromium \
+    nss \
+    freetype \
+    freetype-dev \
+    harfbuzz \
+    ca-certificates \
+    ttf-freefont
+
+# Tell Puppeteer to skip installing Chromium. We'll be using the installed package.
+ENV PUPPETEER_SKIP_CHROMIUM_DOWNLOAD=true \
+    PUPPETEER_EXECUTABLE_PATH=/usr/bin/chromium-browser
+
+# Create non-root user
+RUN addgroup --system --gid 1001 nodejs
+RUN adduser --system --uid 1001 workeruser
+
+# Copy built application
+COPY --from=builder --chown=workeruser:nodejs /app/apps/worker/dist ./apps/worker/dist
+COPY --from=builder --chown=workeruser:nodejs /app/packages/config/dist ./packages/config/dist
+COPY --from=builder --chown=workeruser:nodejs /app/packages/shared/dist ./packages/shared/dist
+COPY --from=builder --chown=workeruser:nodejs /app/packages/shared/prisma ./packages/shared/prisma
+COPY --from=builder --chown=workeruser:nodejs /app/node_modules ./node_modules
+COPY --from=builder --chown=workeruser:nodejs /app/package.json ./
+
+# Create necessary directories
+RUN mkdir -p uploads transcripts fonts
+RUN chown -R workeruser:nodejs uploads transcripts fonts
+
+USER workeruser
+
+# Health check
+HEALTHCHECK --interval=30s --timeout=10s --start-period=60s --retries=3 \
+    CMD node -e "process.exit(0)" || exit 1
+
+CMD ["node", "apps/worker/dist/index.js"]
